@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:,">
+  <title>Universal Layer Separator</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --border: #334155;
+      --danger: #fb7185;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding: clamp(1rem, 3vw, 2rem);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .app-wrapper {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .top-bar,
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .top-bar h1 {
+      font-size: clamp(1.25rem, 4vw, 1.75rem);
+    }
+
+    .credit-panel {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.5rem 0.65rem;
+    }
+
+    .credit-count {
+      color: var(--accent);
+      font-weight: 800;
+      font-size: 1.05rem;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .layer-card,
+    .result-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem;
+    }
+
+    .layer-card {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .layer-card h2 {
+      font-size: 1rem;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 1.5rem 1rem;
+      text-align: center;
+      background: rgba(15, 23, 42, 0.5);
+      transition: all 0.2s ease;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .drop-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .drop-zone p,
+    .result-hint {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s, opacity 0.2s;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+
+    .upload-btn,
+    .use-btn,
+    .claim-btn {
+      background: var(--accent);
+      color: #0f172a;
+      padding: 0.55rem 1.1rem;
+      font-size: 0.9rem;
+    }
+
+    .upload-btn:hover,
+    .use-btn:hover,
+    .claim-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    .hidden-input {
+      display: none;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .input-group label {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    input[type="url"] {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+
+    input[type="url"]:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .result-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .result-header {
+      width: 100%;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.75rem;
+    }
+
+    .result-header h2 {
+      font-size: 1.05rem;
+    }
+
+    .result-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .use-btn {
+      padding: 0.7rem 1.25rem;
+    }
+
+    .result-stage {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #090d16;
+      border-radius: 10px;
+      padding: 1rem;
+      min-height: 260px;
+    }
+
+    .separator-container {
+      position: relative;
+      display: inline-block;
+      max-width: 100%;
+      overflow: hidden;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      user-select: none;
+      touch-action: none;
+      background: #000;
+      line-height: 0;
+    }
+
+    .layer-bottom {
+      position: relative;
+      z-index: 1;
+    }
+
+    .layer-bottom img {
+      display: block;
+      max-width: 100%;
+      max-height: 75vh;
+      width: auto;
+      height: auto;
+      pointer-events: none;
+    }
+
+    .layer-top {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      clip-path: inset(0 50% 0 0);
+      z-index: 2;
+    }
+
+    .layer-top img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      pointer-events: none;
+    }
+
+    .layer-link {
+      position: absolute;
+      bottom: 12px;
+      padding: 6px 12px;
+      background: rgba(15, 23, 42, 0.88);
+      color: #fff;
+      text-decoration: none;
+      font-size: 0.85rem;
+      line-height: 1.2;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      backdrop-filter: blur(4px);
+      z-index: 4;
+      transition: background 0.2s;
+    }
+
+    .layer-link:hover {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    .layer-top .layer-link { left: 12px; }
+    .layer-bottom .layer-link { right: 12px; }
+
+    .divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 3px;
+      background: #fff;
+      z-index: 5;
+      cursor: ew-resize;
+      transform: translateX(-50%);
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.7);
+    }
+
+    .handle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: #fff;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 1rem;
+      line-height: 1;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 1.25rem;
+      transform: translate(-50%, 20px);
+      background: var(--text);
+      color: var(--bg);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.2s;
+      z-index: 20;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .toast.error {
+      background: var(--danger);
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-wrapper">
+    <header class="top-bar">
+      <h1>Universal Layer Separator</h1>
+      <div class="credit-panel">
+        <span>Credits:</span>
+        <span class="credit-count" id="creditCount">200</span>
+        <button type="button" class="claim-btn" id="claimCredits">Claim Daily +100</button>
+      </div>
+    </header>
+
+    <div class="controls-grid">
+      <div class="layer-card">
+        <h2>Left Layer (Top)</h2>
+        <div class="drop-zone" id="dropLeft">
+          <p>Drag &amp; drop any picture here</p>
+          <button type="button" class="upload-btn" id="btnLeft">Upload Picture</button>
+          <input type="file" id="fileLeft" class="hidden-input" accept="image/*" />
+        </div>
+        <div class="input-group">
+          <label for="urlLeft">Or paste image address (URL)</label>
+          <input type="url" id="urlLeft" placeholder="https://example.com/image.jpg" />
+        </div>
+        <div class="input-group">
+          <label for="linkLeft">Clickable destination link</label>
+          <input type="url" id="linkLeft" value="https://example.com" placeholder="https://your-link.com" />
+        </div>
+      </div>
+
+      <div class="layer-card">
+        <h2>Right Layer (Bottom)</h2>
+        <div class="drop-zone" id="dropRight">
+          <p>Drag &amp; drop any picture here</p>
+          <button type="button" class="upload-btn" id="btnRight">Upload Picture</button>
+          <input type="file" id="fileRight" class="hidden-input" accept="image/*" />
+        </div>
+        <div class="input-group">
+          <label for="urlRight">Or paste image address (URL)</label>
+          <input type="url" id="urlRight" placeholder="https://example.com/image.jpg" />
+        </div>
+        <div class="input-group">
+          <label for="linkRight">Clickable destination link</label>
+          <input type="url" id="linkRight" value="https://example.org" placeholder="https://your-link.com" />
+        </div>
+      </div>
+    </div>
+
+    <section class="result-section">
+      <div class="result-header">
+        <div>
+          <h2>Result Preview</h2>
+          <span class="result-hint">Drag the slider left or right to compare</span>
+        </div>
+        <div class="result-actions">
+          <button type="button" class="use-btn" id="useSeparator">Use Separator — 20 credits</button>
+        </div>
+      </div>
+
+      <div class="result-stage">
+        <div class="separator-container" id="separator">
+          <div class="layer-bottom">
+            <img id="imgRight" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='960' height='540'%3E%3Crect width='960' height='540' fill='%2310b981'/%3E%3Ctext x='480' y='270' text-anchor='middle' fill='white' font-family='sans-serif' font-size='42'%3ERight Layer%3C/text%3E%3C/svg%3E" alt="Right Layer" />
+            <a id="anchorRight" class="layer-link" href="https://example.org" target="_blank" rel="noopener">Open Right Link ↗</a>
+          </div>
+
+          <div class="layer-top" id="topLayer">
+            <img id="imgLeft" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='960' height='540'%3E%3Crect width='960' height='540' fill='%2338bdf8'/%3E%3Ctext x='480' y='270' text-anchor='middle' fill='%230f172a' font-family='sans-serif' font-size='42'%3ELeft Layer%3C/text%3E%3C/svg%3E" alt="Left Layer" />
+            <a id="anchorLeft" class="layer-link" href="https://example.com" target="_blank" rel="noopener">Open Left Link ↗</a>
+          </div>
+
+          <div class="divider" id="divider">
+            <div class="handle">↔</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const STARTING_CREDITS = 200;
+    const DAILY_CREDITS = 100;
+    const USE_COST = 20;
+
+    const separator = document.getElementById('separator');
+    const topLayer = document.getElementById('topLayer');
+    const divider = document.getElementById('divider');
+    const creditCount = document.getElementById('creditCount');
+    const useSeparator = document.getElementById('useSeparator');
+    const claimCredits = document.getElementById('claimCredits');
+    const toast = document.getElementById('toast');
+
+    let isDragging = false;
+    let toastTimer;
+
+    function localDateKey() {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function readCredits() {
+      const stored = localStorage.getItem('layerSeparatorCredits');
+      const credits = stored === null ? STARTING_CREDITS : Number.parseInt(stored, 10);
+      return Number.isFinite(credits) ? credits : STARTING_CREDITS;
+    }
+
+    function saveCredits(credits) {
+      localStorage.setItem('layerSeparatorCredits', String(credits));
+      creditCount.textContent = String(credits);
+      useSeparator.disabled = credits < USE_COST;
+    }
+
+    function showToast(message, isError = false) {
+      window.clearTimeout(toastTimer);
+      toast.textContent = message;
+      toast.className = `toast show${isError ? ' error' : ''}`;
+      toastTimer = window.setTimeout(() => {
+        toast.className = 'toast';
+      }, 2600);
+    }
+
+    function initializeCredits() {
+      let credits = readCredits();
+      const lastClaim = localStorage.getItem('layerSeparatorLastClaim');
+
+      if (storedCreditsMissing()) {
+        localStorage.setItem('layerSeparatorCredits', String(STARTING_CREDITS));
+        localStorage.setItem('layerSeparatorLastClaim', localDateKey());
+      } else if (lastClaim !== localDateKey()) {
+        credits += DAILY_CREDITS;
+        localStorage.setItem('layerSeparatorCredits', String(credits));
+        localStorage.setItem('layerSeparatorLastClaim', localDateKey());
+        showToast(`Daily reward: +${DAILY_CREDITS} credits`);
+      }
+
+      saveCredits(credits);
+      updateClaimButton();
+    }
+
+    function storedCreditsMissing() {
+      return localStorage.getItem('layerSeparatorCredits') === null;
+    }
+
+    function updateClaimButton() {
+      claimCredits.disabled = localStorage.getItem('layerSeparatorLastClaim') === localDateKey();
+      claimCredits.textContent = claimCredits.disabled ? 'Daily Claimed' : 'Claim Daily +100';
+    }
+
+    function updateSlider(clientX) {
+      const rect = separator.getBoundingClientRect();
+      let offsetX = clientX - rect.left;
+      offsetX = Math.max(0, Math.min(offsetX, rect.width));
+      const pct = (offsetX / rect.width) * 100;
+
+      divider.style.left = `${pct}%`;
+      topLayer.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+    }
+
+    separator.addEventListener('pointerdown', (event) => {
+      if (event.target.classList.contains('layer-link')) return;
+      isDragging = true;
+      separator.setPointerCapture(event.pointerId);
+      updateSlider(event.clientX);
+    });
+
+    separator.addEventListener('pointermove', (event) => {
+      if (isDragging) updateSlider(event.clientX);
+    });
+
+    separator.addEventListener('pointerup', (event) => {
+      isDragging = false;
+      if (separator.hasPointerCapture(event.pointerId)) {
+        separator.releasePointerCapture(event.pointerId);
+      }
+    });
+
+    separator.addEventListener('pointercancel', () => {
+      isDragging = false;
+    });
+
+    claimCredits.addEventListener('click', () => {
+      const today = localDateKey();
+      if (localStorage.getItem('layerSeparatorLastClaim') === today) {
+        showToast('Daily credits have already been added.', true);
+        return;
+      }
+
+      const credits = readCredits() + DAILY_CREDITS;
+      saveCredits(credits);
+      localStorage.setItem('layerSeparatorLastClaim', today);
+      updateClaimButton();
+      showToast(`Daily reward: +${DAILY_CREDITS} credits`);
+    });
+
+    useSeparator.addEventListener('click', () => {
+      const credits = readCredits();
+      if (credits < USE_COST) {
+        showToast(`You need ${USE_COST} credits to use the separator.`, true);
+        return;
+      }
+
+      saveCredits(credits - USE_COST);
+      showToast(`Separator used. ${USE_COST} credits deducted.`);
+    });
+
+    function setupImageControl(side) {
+      const fileInput = document.getElementById(`file${side}`);
+      const uploadButton = document.getElementById(`btn${side}`);
+      const dropZone = document.getElementById(`drop${side}`);
+      const urlInput = document.getElementById(`url${side}`);
+      const linkInput = document.getElementById(`link${side}`);
+      const image = document.getElementById(`img${side}`);
+      const anchor = document.getElementById(`anchor${side}`);
+
+      uploadButton.addEventListener('click', () => fileInput.click());
+
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files[0];
+        if (!file || !file.type.startsWith('image/')) return;
+        image.src = URL.createObjectURL(file);
+      });
+
+      dropZone.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        dropZone.classList.add('drag-over');
+      });
+
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('drag-over');
+      });
+
+      dropZone.addEventListener('drop', (event) => {
+        event.preventDefault();
+        dropZone.classList.remove('drag-over');
+        const file = event.dataTransfer.files[0];
+        if (!file || !file.type.startsWith('image/')) {
+          showToast('Please drop an image file.', true);
+          return;
+        }
+        image.src = URL.createObjectURL(file);
+      });
+
+      urlInput.addEventListener('change', () => {
+        if (!urlInput.value) return;
+        image.src = urlInput.value;
+      });
+
+      linkInput.addEventListener('input', () => {
+        anchor.href = linkInput.value || '#';
+      });
+    }
+
+    setupImageControl('Left');
+    setupImageControl('Right');
+    initializeCredits();
+  </script>
+</body>
+</html>
